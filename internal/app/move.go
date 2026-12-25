@@ -296,8 +296,7 @@ func (o outcome) String() string {
 }
 
 // unpackArchive adds the content of an archive. An entry that is already there is not added again.
-func (s *service) unpackArchive(u *self, a *archive, name string, picture func(string) ([]byte, error)) (outcome, error) {
-	o := outcome{}
+func (s *service) unpackArchive(u *self, a *archive, name string, picture func(string) ([]byte, error)) (o outcome, err error) {
 	if len(a.Entries) > maxImported {
 		return o, platform.UserError("The file has more than 50,000 entries. Split it first.")
 	}
@@ -316,6 +315,14 @@ func (s *service) unpackArchive(u *self, a *archive, name string, picture func(s
 			}
 			pictures = false
 			o.Notes = append(o.Notes, "The pictures are more than your plan has left this month.")
+		} else {
+			defer func() { // only pictures that were really added count
+				kept := o.Pictures
+				if err != nil {
+					kept = 0
+				}
+				s.a.Meter(u.ws, "pictures", int64(kept-want))
+			}()
 		}
 	}
 	// pictures are drawn before the transaction starts, so that nobody waits for it

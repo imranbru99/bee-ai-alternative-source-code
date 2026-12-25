@@ -248,6 +248,9 @@ func (s *service) dayRoutes() {
 		}
 		id, _, err := s.add(u, d)
 		if err != nil {
+			if d.Photo != nil {
+				s.a.Meter(u.ws, "pictures", -1)
+			}
 			return err
 		}
 		to := "/app"
