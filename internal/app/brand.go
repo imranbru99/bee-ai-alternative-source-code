@@ -32,7 +32,9 @@ var Brand = platform.Brand{
 	Nav: []platform.NavItem{
 		{Href: "/app/days", Label: "Days", Icon: "book", Min: "viewer"}, {Href: "/app/ask", Label: "Ask", Icon: "search", Min: "viewer"}, {Href: "/app/people", Label: "People", Icon: "users", Min: "viewer"}, {Href: "/app/facts", Label: "About me", Icon: "file", Min: "viewer"}, {Href: "/app/todos", Label: "To-dos", Icon: "check", Min: "viewer"}, {Href: "/app/habits", Label: "Habits", Icon: "clock", Min: "viewer"}, {Href: "/app/shared", Label: "Shared days", Icon: "share", Min: "viewer"}, {Href: "/app/devices", Label: "Devices", Icon: "plug", Min: "viewer"}, {Href: "/app/files", Label: "Files and deletion", Icon: "folder", Min: "viewer"}, {Href: "/app/privacy", Label: "Privacy", Icon: "shield", Min: "viewer"}, {Href: "/app/questions", Label: "Questions", Icon: "chat", Min: "viewer"}, {Href: "/app/helplines", Label: "Local help", Icon: "help", Min: "viewer"},
 	},
-	Metrics:   map[string]string{"pictures": "pictures", "helps": "model requests"},
+	Metrics: map[string]string{"pictures": "pictures", "helps": "model requests"},
+	Post: platform.Post{Title: "One line a day is enough", Summary: "A journal survives when it asks for very little.",
+		Body: "Most journals end in the second week. The reason is seldom a lack of time. It is the feeling that an entry has to be long, wise and complete.\n\nTry one line instead. Write what you would want to know in a year: who was there, what you ate, what the weather did to the plan. A single true detail brings back more of the day than a page of thoughts about it.\n\nSkip days without catching up. A gap says nothing bad about you. Dogear never counts days in a row and never reminds you of the ones you missed."},
 	About:     []string{"People fold the corner of a page to find it again. Days deserve the same.", "We think a journal should ask for very little, never decide what you meant, and be able to forget."},
 	DocsIntro: "Send entries from your own devices, read your days, and manage the questions of a workspace.",
 }
