@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/imranbru99/bee-ai-alternative-source-code/internal/agent"
@@ -56,6 +56,7 @@ CREATE TRIGGER IF NOT EXISTS entries_new AFTER UPDATE OF text,place ON entries B
 type service struct {
 	a    *platform.App
 	desk chan struct{} // places for summaries written at night
+	wipe atomic.Bool   // the log may still hold deleted text
 }
 
 func newService(a *platform.App) *service { return &service{a: a, desk: make(chan struct{}, 4)} }
@@ -66,6 +67,8 @@ func Setup(bg context.Context, a *platform.App) error {
 	if err := s.setup(); err != nil {
 		return err
 	}
+	s.wipe.Store(true) // the last run may have ended before its log was emptied
+	a.Every(bg, 2*time.Second, func(context.Context) { s.settleLater() })
 	a.Every(bg, 20*time.Second, func(context.Context) { s.nudge(time.Now()) })
 	a.Every(bg, 30*time.Second, func(x context.Context) { s.nightly(x, time.Now()) })
 	a.Every(bg, time.Hour, func(context.Context) { s.tidy(time.Now()) })
@@ -214,10 +217,40 @@ func (s *service) secure(fn func(*sql.Tx) error) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	if _, err := conn.ExecContext(bg, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
-		slog.Warn("checkpoint after a deletion", "err", err) // the next one catches up
-	}
+	s.wipe.Store(true)
+	s.settle(conn)
 	return nil
+}
+
+// settle empties the write-ahead log after a deletion. While somebody is reading an older state
+// this is not possible: it gives up quickly, and the background task tries again.
+func (s *service) settle(conn *sql.Conn) {
+	if !s.wipe.Swap(false) {
+		return
+	}
+	bg := context.Background()
+	busy, n, done := 1, 0, 0
+	_, err := conn.ExecContext(bg, "PRAGMA busy_timeout=200")
+	if err == nil {
+		err = conn.QueryRowContext(bg, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &n, &done)
+	}
+	if err != nil || busy != 0 {
+		s.wipe.Store(true)
+	}
+	_, _ = conn.ExecContext(bg, "PRAGMA busy_timeout=8000")
+}
+
+// settleLater is the background part of settle.
+func (s *service) settleLater() {
+	if !s.wipe.Load() {
+		return
+	}
+	conn, err := s.a.DB.Conn(context.Background())
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+	s.settle(conn)
 }
 
 func execAll(tx *sql.Tx, qs []string, args ...any) error {
